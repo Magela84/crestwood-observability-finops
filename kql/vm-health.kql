@@ -1,0 +1,47 @@
+// ============================================================
+// vm-health.kql — VM Health and Performance Queries
+// Government and Public Sector Engagement
+// Run these in Log Analytics Workspace
+// ============================================================
+
+// Query 1 — VMs that have not sent a heartbeat in 10 minutes
+// This is the query that would have caught the 6-hour outage
+Heartbeat
+| summarize LastHeartbeat = max(TimeGenerated) by Computer
+| where LastHeartbeat < ago(10m)
+| project Computer, LastHeartbeat, MinutesSinceHeartbeat = datetime_diff('minute', now(), LastHeartbeat)
+| order by MinutesSinceHeartbeat desc
+
+// ============================================================
+
+// Query 2 — VM CPU utilization over last 24 hours
+// Use to identify VMs running hot or candidates for right-sizing
+Perf
+| where TimeGenerated > ago(24h)
+| where ObjectName == "Processor" and CounterName == "% Processor Time"
+| summarize AvgCPU = avg(CounterValue), MaxCPU = max(CounterValue) by Computer
+| order by AvgCPU desc
+
+// ============================================================
+
+// Query 3 — VM memory utilization over last 24 hours
+Perf
+| where TimeGenerated > ago(24h)
+| where ObjectName == "Memory" and CounterName == "% Committed Bytes In Use"
+| summarize AvgMemory = avg(CounterValue), MaxMemory = max(CounterValue) by Computer
+| order by AvgMemory desc
+
+// ============================================================
+
+// Query 4 — VM availability summary for the last 7 days
+// Used in monthly operations report for council
+Heartbeat
+| where TimeGenerated > ago(7d)
+| summarize
+    TotalHeartbeats = count(),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by Computer
+| extend UptimeHours = datetime_diff('hour', LastSeen, FirstSeen)
+| project Computer, UptimeHours, TotalHeartbeats, FirstSeen, LastSeen
+| order by UptimeHours asc

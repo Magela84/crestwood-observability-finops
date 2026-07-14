@@ -1,0 +1,40 @@
+// ============================================================
+// backup-status.kql — Backup Verification Queries
+// Government and Public Sector Engagement
+// ============================================================
+
+// Query 1 — Backup job status for last 24 hours
+AddonAzureBackupJobs
+| where TimeGenerated > ago(24h)
+| where JobOperation == "Backup"
+| project TimeGenerated, BackupItemUniqueId, JobStatus, JobFailureCode
+| order by TimeGenerated desc
+
+// Query 2 — Failed backups in last 24 hours
+AddonAzureBackupJobs
+| where TimeGenerated > ago(24h)
+| where JobOperation == "Backup"
+| where JobStatus == "Failed"
+| project TimeGenerated, BackupItemUniqueId, JobFailureCode
+| order by TimeGenerated desc
+
+// Query 3 — VMs not backed up in last 48 hours
+AddonAzureBackupJobs
+| where JobOperation == "Backup"
+| where JobStatus == "Completed"
+| summarize LastBackup = max(TimeGenerated) by BackupItemUniqueId
+| where LastBackup < ago(48h)
+| project BackupItemUniqueId, LastBackup
+| order by LastBackup asc
+
+// Query 4 — Backup success rate over last 30 days
+AddonAzureBackupJobs
+| where TimeGenerated > ago(30d)
+| where JobOperation == "Backup"
+| summarize
+    TotalJobs = count(),
+    SuccessfulJobs = countif(JobStatus == "Completed"),
+    FailedJobs = countif(JobStatus == "Failed")
+    by bin(TimeGenerated, 1d)
+| extend SuccessRate = round(todouble(SuccessfulJobs) / todouble(TotalJobs) * 100, 1)
+| order by TimeGenerated desc

@@ -1,0 +1,32 @@
+// ============================================================
+// cost-trends.kql — Cost and FinOps Queries
+// Government and Public Sector Engagement
+// ============================================================
+
+// Query 1 — Daily resource changes over last 30 days
+AzureActivity
+| where TimeGenerated > ago(30d)
+| where ActivityStatusValue == "Success"
+| summarize ResourceChanges = count() by bin(TimeGenerated, 1d), ResourceGroup
+| order by TimeGenerated desc
+
+// Query 2 — Resource count by type
+Resources
+| summarize Count = count() by type
+| order by Count desc
+
+// Query 3 — Resources missing required tags
+Resources
+| where tags !contains "environment"
+    or tags !contains "project"
+    or tags !contains "managed_by"
+| project name, type, resourceGroup, tags
+| order by type asc
+
+// Query 4 — Recent resource deployments
+AzureActivity
+| where TimeGenerated > ago(30d)
+| where OperationNameValue contains "write"
+| where ActivityStatusValue == "Success"
+| project TimeGenerated, Caller, OperationNameValue, ResourceGroup, Resource
+| order by TimeGenerated desc
